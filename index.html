@@ -1,0 +1,1080 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2B5B84">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="加密备忘录">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="./icon.svg">
+<title>加密备忘录 · E2EE Vault</title>
+<style>
+:root {
+  --bg: #f4f6f8;
+  --surface: #ffffff;
+  --surface-2: #eef2f6;
+  --ink: #17202a;
+  --muted: #5e6d7d;
+  --line: #dce3ea;
+  --accent: #2B5B84;
+  --accent-ink: #ffffff;
+  --danger: #C2522B;
+  --ok: #1f7a4c;
+  --shadow: 0 2px 10px rgba(23,32,42,.07);
+  --radius: 12px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f141a;
+    --surface: #171f28;
+    --surface-2: #212c38;
+    --ink: #e8edf2;
+    --muted: #93a3b5;
+    --line: #2a3745;
+    --accent: #5C8AB2;
+    --accent-ink: #0f141a;
+    --danger: #e07652;
+    --ok: #4cc38a;
+    --shadow: 0 2px 12px rgba(0,0,0,.35);
+  }
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body {
+  margin: 0; padding: 0; background: var(--bg); color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  line-height: 1.5; min-height: 100dvh;
+}
+button, input, select, textarea { font: inherit; color: inherit; }
+input, select, textarea { font-size: 16px; } /* prevents iOS zoom */
+.hidden { display: none !important; }
+
+/* Lock / Setup */
+.auth-wrap {
+  max-width: 440px; margin: 0 auto; padding: calc(28px + env(safe-area-inset-top)) 18px 36px;
+}
+.brand {
+  display: flex; align-items: center; gap: 12px; margin-bottom: 20px;
+}
+.brand svg { width: 44px; height: 44px; flex: none; }
+.brand h1 { font-size: 21px; margin: 0; line-height: 1.2; }
+.brand p { font-size: 13px; color: var(--muted); margin: 2px 0 0; }
+.card {
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 18px; box-shadow: var(--shadow); margin-bottom: 14px;
+}
+.field { margin-bottom: 12px; }
+.field label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
+.field input, .field select, .field textarea {
+  width: 100%; border: 1px solid var(--line); background: var(--bg);
+  border-radius: 10px; padding: 10px 12px; outline: none;
+}
+.field input:focus, .field select:focus, .field textarea:focus {
+  border-color: var(--accent); background: var(--surface);
+}
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  border: 1px solid transparent; border-radius: 10px; padding: 10px 14px;
+  font-size: 15px; font-weight: 600; cursor: pointer; background: var(--surface-2); color: var(--ink);
+}
+.btn:disabled { opacity: .55; cursor: not-allowed; }
+.btn-primary { background: var(--accent); color: var(--accent-ink); }
+.btn-danger { background: var(--danger); color: #fff; }
+.btn-ghost { background: transparent; border-color: var(--line); }
+.btn-block { width: 100%; }
+.btn-sm { padding: 7px 11px; font-size: 13px; border-radius: 8px; }
+.check { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); margin: 8px 0 14px; }
+.check input { width: 17px; height: 17px; }
+.hint { font-size: 12px; color: var(--muted); line-height: 1.45; }
+.err { color: var(--danger); font-size: 13px; margin-top: 8px; white-space: pre-wrap; }
+
+/* App Shell */
+.topbar {
+  position: sticky; top: 0; z-index: 20;
+  background: var(--surface); border-bottom: 1px solid var(--line);
+  padding: calc(10px + env(safe-area-inset-top)) 14px 10px;
+}
+.topbar-row { display: flex; align-items: center; gap: 8px; max-width: 920px; margin: 0 auto; }
+.topbar-title { font-size: 17px; font-weight: 700; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.icon-btn {
+  border: 1px solid var(--line); background: var(--surface-2); color: var(--ink);
+  border-radius: 9px; padding: 7px 10px; font-size: 13px; font-weight: 600; cursor: pointer; flex: none;
+}
+.container { max-width: 920px; margin: 0 auto; padding: 12px 14px calc(88px + env(safe-area-inset-bottom)); }
+.search-box {
+  display: flex; align-items: center; gap: 8px; margin-top: 10px;
+  max-width: 920px; margin-left: auto; margin-right: auto;
+}
+.search-box input {
+  flex: 1; border: 1px solid var(--line); background: var(--bg); border-radius: 10px; padding: 9px 12px; outline: none;
+}
+.search-box input:focus { border-color: var(--accent); background: var(--surface); }
+.chips {
+  display: flex; gap: 7px; overflow-x: auto; padding: 10px 0 4px; scrollbar-width: none;
+}
+.chips::-webkit-scrollbar { display: none; }
+.chip {
+  flex: none; border: 1px solid var(--line); background: var(--surface); color: var(--muted);
+  border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.chip.active { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.stats-bar { font-size: 12px; color: var(--muted); margin: 4px 2px 10px; display: flex; justify-content: space-between; }
+
+.note-list { display: grid; grid-template-columns: 1fr; gap: 9px; }
+@media (min-width: 720px) { .note-list { grid-template-columns: 1fr 1fr; } }
+.note-card {
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 13px 14px; cursor: pointer; text-align: left; width: 100%;
+  box-shadow: var(--shadow); transition: transform .08s ease;
+}
+.note-card:active { transform: scale(.99); }
+.note-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.note-card-title { font-size: 15px; font-weight: 700; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.badge {
+  flex: none; font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 999px;
+  background: var(--surface-2); color: var(--muted);
+}
+.badge-img { background: rgba(194,82,43,.12); color: var(--danger); }
+.badge-sens { background: rgba(43,91,132,.12); color: var(--accent); }
+.note-preview {
+  font-size: 13px; color: var(--muted); margin: 6px 0 0;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  word-break: break-all;
+}
+.note-meta { font-size: 11px; color: var(--muted); margin-top: 7px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+.fab {
+  position: fixed; right: 18px; bottom: calc(20px + env(safe-area-inset-bottom)); z-index: 30;
+  width: 56px; height: 56px; border-radius: 50%; border: none;
+  background: var(--accent); color: var(--accent-ink); font-size: 28px; font-weight: 500;
+  box-shadow: 0 6px 18px rgba(43,91,132,.38); cursor: pointer;
+}
+
+/* Detail / Editor */
+.detail-head { margin-bottom: 12px; }
+.detail-title { font-size: 21px; font-weight: 800; margin: 0 0 6px; word-break: break-word; }
+.detail-actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; }
+.note-body-text {
+  white-space: pre-wrap; word-break: break-word; font-size: 15px; line-height: 1.65;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 15px; user-select: text; -webkit-user-select: text;
+}
+.rich-frame {
+  width: 100%; min-height: 58vh; border: 1px solid var(--line); border-radius: var(--radius);
+  background: #fff;
+}
+.editor-area {
+  width: 100%; min-height: 46vh; resize: vertical;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 14px; line-height: 1.55;
+}
+.mode-tabs { display: inline-flex; background: var(--surface-2); padding: 3px; border-radius: 9px; margin-bottom: 10px; }
+.mode-tabs button {
+  border: none; background: transparent; padding: 6px 12px; font-size: 13px; font-weight: 600;
+  border-radius: 7px; cursor: pointer; color: var(--muted);
+}
+.mode-tabs button.active { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+.warn-banner {
+  background: rgba(194,82,43,.1); border: 1px solid rgba(194,82,43,.3); color: var(--danger);
+  border-radius: 10px; padding: 9px 12px; font-size: 13px; margin-bottom: 10px;
+}
+
+/* Modal */
+.modal-bg {
+  position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 50;
+  display: flex; align-items: flex-end; justify-content: center;
+}
+@media (min-width: 600px) { .modal-bg { align-items: center; } }
+.modal {
+  background: var(--surface); border-radius: 16px 16px 0 0; width: 100%; max-width: 500px;
+  max-height: 90dvh; overflow-y: auto; padding: 18px 18px calc(24px + env(safe-area-inset-bottom));
+  border: 1px solid var(--line);
+}
+@media (min-width: 600px) { .modal { border-radius: 14px; } }
+.modal h2 { font-size: 17px; margin: 0 0 12px; }
+
+.toast {
+  position: fixed; left: 50%; bottom: calc(88px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+  background: #17202a; color: #fff; padding: 9px 16px; border-radius: 999px; font-size: 13px;
+  z-index: 100; box-shadow: 0 6px 20px rgba(0,0,0,.25); max-width: 90vw; text-align: center;
+}
+.spinner {
+  display: inline-block; width: 14px; height: 14px; border: 2px solid currentColor;
+  border-right-color: transparent; border-radius: 50%; animation: spin .7s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<!-- AUTH / UNLOCK VIEW -->
+<div id="view-auth" class="auth-wrap">
+  <div class="brand">
+    <svg viewBox="0 0 192 192" aria-hidden="true">
+      <rect width="192" height="192" rx="40" fill="#2B5B84"/>
+      <rect x="46" y="42" width="100" height="114" rx="14" fill="#FFFFFF"/>
+      <rect x="64" y="68" width="64" height="10" rx="5" fill="#2B5B84"/>
+      <rect x="64" y="90" width="48" height="8" rx="4" fill="#8AA6C1"/>
+      <rect x="64" y="108" width="56" height="8" rx="4" fill="#8AA6C1"/>
+      <circle cx="136" cy="136" r="24" fill="#C2522B"/>
+      <rect x="128" y="133" width="16" height="13" rx="3" fill="#FFFFFF"/>
+      <path d="M131 133v-4a5 5 0 0 1 10 0v4" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
+    </svg>
+    <div>
+      <h1>加密备忘录</h1>
+      <p>端到端加密 · GitHub 私有仓库直连</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="row2">
+      <div class="field">
+        <label>GitHub 用户名 (Owner)</label>
+        <input id="inp-owner" autocomplete="username" placeholder="your-github-username">
+      </div>
+      <div class="field">
+        <label>私有仓库名 (Repo)</label>
+        <input id="inp-repo" placeholder="my-memo-vault">
+      </div>
+    </div>
+    <div class="field">
+      <label>分支 (Branch)</label>
+      <input id="inp-branch" value="main">
+    </div>
+    <div class="field">
+      <label>Fine-grained Token（仅存本机浏览器）</label>
+      <input id="inp-pat" type="password" autocomplete="off" placeholder="github_pat_...">
+    </div>
+    <div class="field">
+      <label>解锁主密码（不上传、不写入 localStorage）</label>
+      <input id="inp-pass" type="password" autocomplete="current-password" placeholder="输入加密口令">
+    </div>
+    <label class="check">
+      <input id="inp-keep-session" type="checkbox">
+      <span>本次标签页内记住主密码（关闭标签页自动清除）</span>
+    </label>
+    <button id="btn-unlock" class="btn btn-primary btn-block">解锁并同步</button>
+    <div id="auth-err" class="err hidden"></div>
+  </div>
+
+  <div class="card hint">
+    <strong>首次配置 Token：</strong>GitHub → Settings → Developer settings → Fine-grained tokens → Only select repositories 选中你的私有仓库 → Repository permissions 将 <strong>Contents</strong> 设为 <strong>Read and write</strong>。<br>
+    所有加解密（AES-256-GCM / PBKDF2 310,000 次）均在本机浏览器内完成，GitHub 上只保存随机文件名密文。
+  </div>
+</div>
+
+<!-- LIST VIEW -->
+<div id="view-list" class="hidden">
+  <div class="topbar">
+    <div class="topbar-row">
+      <div class="topbar-title" id="list-title">加密备忘录</div>
+      <button class="icon-btn" id="btn-sync" title="刷新">同步</button>
+      <button class="icon-btn" id="btn-settings" title="设置">设置</button>
+      <button class="icon-btn" id="btn-lock" title="锁定">锁定</button>
+    </div>
+    <div class="search-box">
+      <input id="inp-search" type="search" placeholder="搜索标题、标签、预览...">
+    </div>
+  </div>
+  <div class="container">
+    <div class="chips" id="cat-chips"></div>
+    <div class="stats-bar">
+      <span id="stats-count"></span>
+      <span id="stats-sync"></span>
+    </div>
+    <div class="note-list" id="note-list"></div>
+  </div>
+  <button class="fab" id="btn-new" aria-label="新建备忘录">+</button>
+</div>
+
+<!-- DETAIL / VIEW & EDIT -->
+<div id="view-detail" class="hidden">
+  <div class="topbar">
+    <div class="topbar-row">
+      <button class="icon-btn" id="btn-back">← 返回</button>
+      <div class="topbar-title" id="detail-bar-title">查看备忘录</div>
+      <button class="icon-btn hidden" id="btn-cancel-edit">取消</button>
+      <button class="icon-btn" id="btn-edit">编辑</button>
+      <button class="icon-btn hidden" id="btn-save" style="background:var(--accent);color:var(--accent-ink);border-color:var(--accent);">保存</button>
+    </div>
+  </div>
+
+  <div class="container">
+    <!-- Read mode -->
+    <div id="pane-read">
+      <div class="detail-head">
+        <h2 class="detail-title" id="read-title"></h2>
+        <div class="note-meta" id="read-meta"></div>
+      </div>
+      <div class="detail-actions">
+        <button class="btn btn-primary btn-sm" id="btn-copy">复制纯文本</button>
+        <button class="btn btn-ghost btn-sm hidden" id="btn-toggle-render">切换纯文本 / 富文本</button>
+        <button class="btn btn-ghost btn-sm" id="btn-delete" style="color:var(--danger);margin-left:auto;">删除</button>
+      </div>
+      <div id="read-loading" class="hint hidden"><span class="spinner"></span> 正在拉取并解密...</div>
+      <div id="read-text" class="note-body-text hidden"></div>
+      <iframe id="read-frame" class="rich-frame hidden" sandbox="" referrerpolicy="no-referrer"></iframe>
+    </div>
+
+    <!-- Edit mode -->
+    <div id="pane-edit" class="hidden">
+      <div class="card">
+        <div class="field">
+          <label>标题</label>
+          <input id="ed-title" placeholder="备忘录标题">
+        </div>
+        <div class="row2">
+          <div class="field">
+            <label>分类</label>
+            <select id="ed-cat">
+              <option>账号密码</option>
+              <option>AI 与工具</option>
+              <option>科研投稿</option>
+              <option>邮箱与通信</option>
+              <option>生活记录</option>
+              <option>其他</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>标签（逗号分隔）</label>
+            <input id="ed-tags" placeholder="例如 tool, important">
+          </div>
+        </div>
+        <div class="mode-tabs">
+          <button type="button" id="tab-ed-text" class="active">纯文本编辑</button>
+          <button type="button" id="tab-ed-html">HTML 源码</button>
+        </div>
+        <div id="ed-img-warn" class="warn-banner hidden"></div>
+        <div class="field" style="margin-bottom:0;">
+          <textarea id="ed-body" class="editor-area" placeholder="在这里输入内容..."></textarea>
+        </div>
+        <div id="ed-err" class="err hidden"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SETTINGS MODAL -->
+<div id="modal-settings" class="modal-bg hidden">
+  <div class="modal">
+    <h2>设置与安全</h2>
+    <div class="card" style="box-shadow:none;background:var(--bg);">
+      <div class="hint" id="set-repo-info"></div>
+    </div>
+    <div class="field">
+      <label>修改主密码（会拉取并原子重新加密全部笔记）</label>
+      <input id="set-new-pass" type="password" placeholder="输入新主密码（建议 >= 12 位）">
+    </div>
+    <div class="field">
+      <input id="set-new-pass2" type="password" placeholder="再次输入新主密码">
+    </div>
+    <button class="btn btn-primary btn-block" id="btn-rekey">更新主密码并提交</button>
+    <div id="set-msg" class="hint" style="margin-top:8px;"></div>
+    <hr style="border:none;border-top:1px solid var(--line);margin:16px 0;">
+    <div style="display:grid;gap:8px;">
+      <button class="btn btn-ghost btn-block" id="btn-export">导出明文 JSON 备份到本机</button>
+      <button class="btn btn-danger btn-block" id="btn-forget">清除本机 Token 并锁定退出</button>
+      <button class="btn btn-ghost btn-block" id="btn-close-settings">关闭</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script>
+(() => {
+  'use strict';
+  const CFG_KEY = 'memo_vault_cfg_v1';
+  const SESS_PASS_KEY = 'memo_vault_sess_pass_v1';
+  const KDF_ITER = 310000;
+  const CATS = ['全部', '账号密码', 'AI 与工具', '科研投稿', '邮箱与通信', '生活记录', '其他'];
+
+  let state = {
+    cfg: null,         // { owner, repo, branch, pat }
+    pass: '',          // in-memory only
+    index: null,       // { v, updatedAt, count, notes: [...] }
+    activeCat: '全部',
+    search: '',
+    currentMeta: null, // catalog item
+    currentNote: null, // full decrypted payload
+    isNew: false,
+    renderMode: 'text', // 'text' | 'html'
+    editMode: 'text',   // 'text' | 'html'
+    busy: false,
+  };
+
+  const $ = id => document.getElementById(id);
+  const enc = new TextEncoder();
+  const dec = new TextDecoder();
+
+  function toast(msg, ms = 2400) {
+    const el = $('toast');
+    el.textContent = msg;
+    el.classList.remove('hidden');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => el.classList.add('hidden'), ms);
+  }
+
+  function b64e(bytes) {
+    let bin = '';
+    const chunk = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunk) {
+      bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+    }
+    return btoa(bin);
+  }
+
+  function b64d(b64) {
+    const bin = atob(b64);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function extractImgTags(html) {
+    if (!html) return [];
+    const re = /<img\b[^>]*src\s*=\s*['"]data:image\/[^'"]+['"][^>]*>/gi;
+    return html.match(re) || [];
+  }
+
+  function stripDangerousHtml(html) {
+    return String(html || '')
+      .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
+      .replace(/\s+on[a-z]+\s*=\s*"[^"]*"/gi, '')
+      .replace(/\s+on[a-z]+\s*=\s*'[^']*'/gi, '');
+  }
+
+  function buildSrcdoc(bodyHtml) {
+    const dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    const bg = dark ? '#171f28' : '#ffffff';
+    const fg = dark ? '#e8edf2' : '#17202a';
+    const clean = stripDangerousHtml(bodyHtml);
+    return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>
+      body{margin:0;padding:14px;background:${bg};color:${fg};font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;font-size:15px;line-height:1.65;word-break:break-word;}
+      img{max-width:100%!important;height:auto!important;border-radius:8px;margin:8px 0;display:block;}
+      table{max-width:100%;border-collapse:collapse;} td,th{border:1px solid #8884;padding:4px 6px;}
+      a{color:${dark ? '#7ab2e1' : '#2B5B84'};}
+    </style></head><body>${clean}</body></html>`;
+  }
+
+  function randHex(nBytes) {
+    const a = new Uint8Array(nBytes);
+    crypto.getRandomValues(a);
+    return Array.from(a, x => x.toString(16).padStart(2, '0')).join('');
+  }
+
+  async function deriveKey(passphrase, salt, iter) {
+    const km = await crypto.subtle.importKey('raw', enc.encode(passphrase), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey(
+      { name: 'PBKDF2', salt, iterations: iter, hash: 'SHA-256' },
+      km,
+      { name: 'AES-GCM', length: 256 },
+      false,
+      ['encrypt', 'decrypt']
+    );
+  }
+
+  async function encryptObj(obj, passphrase) {
+    const salt = new Uint8Array(16);
+    const iv = new Uint8Array(12);
+    crypto.getRandomValues(salt);
+    crypto.getRandomValues(iv);
+    const key = await deriveKey(passphrase, salt, KDF_ITER);
+    const pt = enc.encode(JSON.stringify(obj));
+    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, pt));
+    return { v: 1, alg: 'AES-GCM', kdf: 'PBKDF2-SHA256', iter: KDF_ITER, salt: b64e(salt), iv: b64e(iv), ct: b64e(ct) };
+  }
+
+  async function decryptObj(env, passphrase) {
+    if (!env || env.alg !== 'AES-GCM' || !env.salt || !env.iv || !env.ct) {
+      throw new Error('密文格式无效');
+    }
+    const key = await deriveKey(passphrase, b64d(env.salt), Number(env.iter || KDF_ITER));
+    const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64d(env.iv) }, key, b64d(env.ct));
+    return JSON.parse(dec.decode(new Uint8Array(pt)));
+  }
+
+  function ghHeaders(extra = {}) {
+    return Object.assign({
+      'Authorization': `Bearer ${state.cfg.pat}`,
+      'Accept': 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+    }, extra);
+  }
+
+  async function ghJson(path, opts = {}) {
+    const url = `https://api.github.com/repos/${encodeURIComponent(state.cfg.owner)}/${encodeURIComponent(state.cfg.repo)}${path}`;
+    const res = await fetch(url, {
+      method: opts.method || 'GET',
+      headers: ghHeaders(opts.headers || {}),
+      body: opts.body ? JSON.stringify(opts.body) : undefined,
+      cache: 'no-store',
+    });
+    if (!res.ok) {
+      const msg = await res.text().catch(() => '');
+      let detail = msg;
+      try { detail = JSON.parse(msg).message || msg; } catch (_) {}
+      const err = new Error(`GitHub ${res.status}: ${detail}`);
+      err.status = res.status;
+      throw err;
+    }
+    return res.json();
+  }
+
+  async function ghFetchRawJson(repoPath) {
+    const url = `https://api.github.com/repos/${encodeURIComponent(state.cfg.owner)}/${encodeURIComponent(state.cfg.repo)}/contents/${repoPath.split('/').map(encodeURIComponent).join('/')}?ref=${encodeURIComponent(state.cfg.branch)}`;
+    const res = await fetch(url, {
+      headers: ghHeaders({ 'Accept': 'application/vnd.github.raw+json' }),
+      cache: 'no-store',
+    });
+    if (!res.ok) {
+      const msg = await res.text().catch(() => '');
+      throw new Error(`拉取失败 (${res.status}): ${msg.slice(0, 140)}`);
+    }
+    return res.json();
+  }
+
+  async function createBlob(strContent) {
+    const b64 = b64e(enc.encode(strContent));
+    const res = await ghJson('/git/blobs', {
+      method: 'POST',
+      body: { content: b64, encoding: 'base64' },
+    });
+    return res.sha;
+  }
+
+  // Atomic commit of added/updated/deleted files via Git Data API (supports >1MB blobs!)
+  async function commitChanges(message, changes) {
+    const ref = await ghJson(`/git/ref/heads/${encodeURIComponent(state.cfg.branch)}`);
+    const headSha = ref.object.sha;
+    const headCommit = await ghJson(`/git/commits/${headSha}`);
+    const treeEntries = [];
+    for (const ch of changes) {
+      if (ch.delete) {
+        treeEntries.push({ path: ch.path, mode: '100644', type: 'blob', sha: null });
+      } else {
+        const blobSha = await createBlob(ch.content);
+        treeEntries.push({ path: ch.path, mode: '100644', type: 'blob', sha: blobSha });
+      }
+    }
+    const newTree = await ghJson('/git/trees', {
+      method: 'POST',
+      body: { base_tree: headCommit.tree.sha, tree: treeEntries },
+    });
+    const newCommit = await ghJson('/git/commits', {
+      method: 'POST',
+      body: { message, tree: newTree.sha, parents: [headSha] },
+    });
+    await ghJson(`/git/refs/heads/${encodeURIComponent(state.cfg.branch)}`, {
+      method: 'PATCH',
+      body: { sha: newCommit.sha, force: false },
+    });
+    return newCommit.sha;
+  }
+
+  function showView(name) {
+    $('view-auth').classList.toggle('hidden', name !== 'auth');
+    $('view-list').classList.toggle('hidden', name !== 'list');
+    $('view-detail').classList.toggle('hidden', name !== 'detail');
+  }
+
+  function saveCfg() {
+    localStorage.setItem(CFG_KEY, JSON.stringify(state.cfg));
+  }
+
+  function loadInitialConfig() {
+    let saved = {};
+    try { saved = JSON.parse(localStorage.getItem(CFG_KEY) || '{}') || {}; } catch (_) {}
+    const hash = new URLSearchParams(location.hash.replace(/^#/, ''));
+    $('inp-owner').value = hash.get('owner') || saved.owner || '';
+    $('inp-repo').value = hash.get('repo') || saved.repo || '';
+    $('inp-branch').value = hash.get('branch') || saved.branch || 'main';
+    $('inp-pat').value = saved.pat || '';
+    const sp = sessionStorage.getItem(SESS_PASS_KEY);
+    if (sp && saved.owner && saved.repo && saved.pat) {
+      $('inp-pass').value = sp;
+      $('inp-keep-session').checked = true;
+      doUnlock();
+    }
+  }
+
+  async function doUnlock() {
+    const errEl = $('auth-err');
+    errEl.classList.add('hidden');
+    const owner = $('inp-owner').value.trim();
+    const repo = $('inp-repo').value.trim();
+    const branch = $('inp-branch').value.trim() || 'main';
+    const pat = $('inp-pat').value.trim();
+    const pass = $('inp-pass').value;
+    if (!owner || !repo || !pat || !pass) {
+      errEl.textContent = '请完整填写 Owner、Repo、Token 和解锁主密码';
+      errEl.classList.remove('hidden');
+      return;
+    }
+    const btn = $('btn-unlock');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> 正在解密同步...';
+    try {
+      state.cfg = { owner, repo, branch, pat };
+      const idxEnv = await ghFetchRawJson('vault/index.enc.json');
+      let idx;
+      try {
+        idx = await decryptObj(idxEnv, pass);
+      } catch (_) {
+        throw new Error('主密码错误，无法解密索引');
+      }
+      state.pass = pass;
+      state.index = idx;
+      saveCfg();
+      if ($('inp-keep-session').checked) {
+        sessionStorage.setItem(SESS_PASS_KEY, pass);
+      } else {
+        sessionStorage.removeItem(SESS_PASS_KEY);
+      }
+      $('list-title').textContent = `加密备忘录`;
+      showView('list');
+      renderCats();
+      renderList();
+      toast(`已解锁 ${idx.notes.length} 条备忘录`);
+    } catch (e) {
+      errEl.textContent = e.message || String(e);
+      errEl.classList.remove('hidden');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '解锁并同步';
+    }
+  }
+
+  function renderCats() {
+    const counts = { '全部': state.index.notes.length };
+    for (const n of state.index.notes) counts[n.category] = (counts[n.category] || 0) + 1;
+    const box = $('cat-chips');
+    box.innerHTML = '';
+    for (const c of CATS) {
+      if (c !== '全部' && !counts[c]) continue;
+      const b = document.createElement('button');
+      b.className = 'chip' + (state.activeCat === c ? ' active' : '');
+      b.textContent = `${c} ${counts[c] || 0}`;
+      b.onclick = () => { state.activeCat = c; renderCats(); renderList(); };
+      box.appendChild(b);
+    }
+  }
+
+  function filteredNotes() {
+    const q = state.search.trim().toLowerCase();
+    return state.index.notes.filter(n => {
+      if (state.activeCat !== '全部' && n.category !== state.activeCat) return false;
+      if (!q) return true;
+      const hay = `${n.title}\n${n.category}\n${(n.tags || []).join(' ')}\n${n.preview || ''}`.toLowerCase();
+      return hay.includes(q);
+    }).sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
+  }
+
+  function fmtDate(iso) {
+    if (!iso) return '';
+    return iso.slice(0, 10);
+  }
+
+  function renderList() {
+    const items = filteredNotes();
+    $('stats-count').textContent = `显示 ${items.length} / ${state.index.notes.length} 条`;
+    $('stats-sync').textContent = state.index.updatedAt ? `更新于 ${fmtDate(state.index.updatedAt)}` : '';
+    const box = $('note-list');
+    box.innerHTML = '';
+    if (!items.length) {
+      box.innerHTML = '<div class="hint" style="padding:24px;text-align:center;grid-column:1/-1;">没有匹配的备忘录</div>';
+      return;
+    }
+    for (const n of items) {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'note-card';
+      const badges = [];
+      badges.push(`<span class="badge">${escapeHtml(n.category || '其他')}</span>`);
+      if (n.hasImages) badges.push('<span class="badge badge-img">含图片</span>');
+      if (n.tags && n.tags.includes('sensitive')) badges.push('<span class="badge badge-sens">敏感</span>');
+      if (n.ext === '.txt') badges.push('<span class="badge">TXT</span>');
+      card.innerHTML = `
+        <div class="note-card-head">
+          <div class="note-card-title">${escapeHtml(n.title)}</div>
+          <span class="badge" style="font-weight:400;">${escapeHtml(fmtDate(n.updatedAt))}</span>
+        </div>
+        <div class="note-preview">${escapeHtml(n.preview || '（空或纯图片）')}</div>
+        <div class="note-meta">${badges.join('')}</div>
+      `;
+      card.onclick = () => openNote(n);
+      box.appendChild(card);
+    }
+  }
+
+  async function syncIndex() {
+    const btn = $('btn-sync');
+    btn.disabled = true;
+    btn.textContent = '同步中';
+    try {
+      const idxEnv = await ghFetchRawJson('vault/index.enc.json');
+      state.index = await decryptObj(idxEnv, state.pass);
+      renderCats();
+      renderList();
+      toast(`已同步 ${state.index.notes.length} 条`);
+    } catch (e) {
+      toast('同步失败：' + e.message, 3500);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '同步';
+    }
+  }
+
+  async function openNote(meta) {
+    state.isNew = false;
+    state.currentMeta = meta;
+    state.currentNote = null;
+    showView('detail');
+    setEditMode(false);
+    $('detail-bar-title').textContent = '查看备忘录';
+    $('read-title').textContent = meta.title;
+    $('read-meta').innerHTML = `<span class="badge">${escapeHtml(meta.category)}</span> ${meta.hasImages ? '<span class="badge badge-img">含图片</span>' : ''} <span>${escapeHtml(fmtDate(meta.updatedAt))}</span>`;
+    $('read-text').classList.add('hidden');
+    $('read-frame').classList.add('hidden');
+    $('btn-toggle-render').classList.add('hidden');
+    $('btn-edit').disabled = true;
+    $('btn-copy').disabled = true;
+    $('read-loading').classList.remove('hidden');
+    try {
+      const env = await ghFetchRawJson(meta.blobPath);
+      const note = await decryptObj(env, state.pass);
+      state.currentNote = note;
+      state.renderMode = note.hasImages ? 'html' : 'text';
+      $('btn-edit').disabled = false;
+      $('btn-copy').disabled = false;
+      if (note.format === 'html' || note.hasImages) {
+        $('btn-toggle-render').classList.remove('hidden');
+      }
+      renderNoteBody();
+    } catch (e) {
+      $('read-text').textContent = '拉取或解密失败：' + e.message;
+      $('read-text').classList.remove('hidden');
+    } finally {
+      $('read-loading').classList.add('hidden');
+    }
+  }
+
+  function renderNoteBody() {
+    const n = state.currentNote;
+    if (!n) return;
+    if (state.renderMode === 'html' && n.bodyHtml) {
+      $('read-text').classList.add('hidden');
+      const fr = $('read-frame');
+      fr.srcdoc = buildSrcdoc(n.bodyHtml);
+      fr.classList.remove('hidden');
+    } else {
+      $('read-frame').classList.add('hidden');
+      $('read-text').textContent = n.bodyText || '（无文本内容）';
+      $('read-text').classList.remove('hidden');
+    }
+  }
+
+  function setEditMode(on) {
+    $('pane-read').classList.toggle('hidden', on);
+    $('pane-edit').classList.toggle('hidden', !on);
+    $('btn-edit').classList.toggle('hidden', on);
+    $('btn-save').classList.toggle('hidden', !on);
+    $('btn-cancel-edit').classList.toggle('hidden', !on);
+    $('ed-err').classList.add('hidden');
+  }
+
+  function enterEdit(isNew) {
+    state.isNew = isNew;
+    state.editMode = 'text';
+    $('tab-ed-text').classList.add('active');
+    $('tab-ed-html').classList.remove('active');
+    if (isNew) {
+      state.currentMeta = null;
+      state.currentNote = { id: 'n_' + randHex(6), title: '', category: state.activeCat === '全部' ? '其他' : state.activeCat, tags: [], ext: '.html', format: 'txt', hasImages: false, imageCount: 0, bodyText: '', bodyHtml: '' };
+      showView('detail');
+      $('detail-bar-title').textContent = '新建备忘录';
+    } else {
+      $('detail-bar-title').textContent = '编辑备忘录';
+    }
+    const n = state.currentNote;
+    $('ed-title').value = n.title || '';
+    $('ed-cat').value = CATS.includes(n.category) && n.category !== '全部' ? n.category : '其他';
+    $('ed-tags').value = (n.tags || []).join(', ');
+    $('ed-body').value = n.bodyText || '';
+    const warn = $('ed-img-warn');
+    if (n.hasImages) {
+      const cnt = n.imageCount || extractImgTags(n.bodyHtml).length || 1;
+      warn.textContent = `此笔记含 ${cnt} 张内嵌图片：纯文本模式保存时会自动保留原图片；如需修改图片标签请切至「HTML 源码」。`;
+      warn.classList.remove('hidden');
+    } else {
+      warn.classList.add('hidden');
+    }
+    setEditMode(true);
+  }
+
+  function switchEditTab(mode) {
+    if (state.editMode === mode) return;
+    const n = state.currentNote;
+    if (mode === 'html') {
+      if (state.editMode === 'text') {
+        const curText = $('ed-body').value;
+        const imgs = n.hasImages ? extractImgTags(n.bodyHtml) : [];
+        if (curText === (n.bodyText || '') && n.bodyHtml) {
+          $('ed-body').value = n.bodyHtml;
+        } else {
+          $('ed-body').value = '<div>' + escapeHtml(curText).replace(/\n/g, '<br>') + '</div>' + (imgs.length ? '<div style="margin-top:12px;">' + imgs.join('<br>') + '</div>' : '');
+        }
+      }
+    } else {
+      // Switching HTML -> text keeps the current text value if unchanged
+      $('ed-body').value = n.bodyText || $('ed-body').value.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '');
+    }
+    state.editMode = mode;
+    $('tab-ed-text').classList.toggle('active', mode === 'text');
+    $('tab-ed-html').classList.toggle('active', mode === 'html');
+  }
+
+  async function saveNote() {
+    if (state.busy) return;
+    const title = $('ed-title').value.trim();
+    if (!title) {
+      $('ed-err').textContent = '标题不能为空';
+      $('ed-err').classList.remove('hidden');
+      return;
+    }
+    const category = $('ed-cat').value;
+    const tags = $('ed-tags').value.split(/[,，]/).map(s => s.trim()).filter(Boolean);
+    const now = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
+    const orig = state.currentNote;
+    let bodyText = '';
+    let bodyHtml = '';
+    let fmt = orig.format || 'html';
+
+    if (state.editMode === 'text') {
+      bodyText = $('ed-body').value.replace(/\r\n/g, '\n');
+      const imgs = orig.hasImages ? extractImgTags(orig.bodyHtml) : [];
+      bodyHtml = '<div>' + escapeHtml(bodyText).replace(/\n/g, '<br>') + '</div>';
+      if (imgs.length) {
+        bodyHtml += '<div style="margin-top:12px;">' + imgs.join('<br>') + '</div>';
+      }
+      fmt = orig.hasImages ? 'html' : (orig.ext === '.txt' ? 'txt' : 'html');
+    } else {
+      bodyHtml = stripDangerousHtml($('ed-body').value);
+      bodyText = bodyHtml.replace(/<br\s*\/?>/gi, '\n').replace(/<\/(div|p|li|h\d)>/gi, '\n').replace(/<img\b[^>]*>/gi, '\n[内嵌图片]\n').replace(/<[^>]+>/g, '').replace(/\n{3,}/g, '\n\n').trim();
+      fmt = 'html';
+    }
+    const hasImages = extractImgTags(bodyHtml).length > 0 || /data:image\//i.test(bodyHtml);
+    const id = orig.id;
+    const blobPath = `vault/notes/${id}.enc.json`;
+    const payload = {
+      id, title, category, tags,
+      ext: orig.ext || (fmt === 'txt' ? '.txt' : '.html'),
+      format: fmt,
+      hasImages,
+      imageCount: hasImages ? extractImgTags(bodyHtml).length : 0,
+      bodyText, bodyHtml,
+      createdAt: orig.createdAt || now,
+      updatedAt: now,
+    };
+
+    state.busy = true;
+    $('btn-save').disabled = true;
+    $('btn-save').textContent = '保存中...';
+    $('ed-err').classList.add('hidden');
+    try {
+      const noteEnv = await encryptObj(payload, state.pass);
+      const noteStr = JSON.stringify(noteEnv);
+      const meta = {
+        id, title, category, tags, ext: payload.ext, format: fmt,
+        hasImages, size: enc.encode(noteStr).length,
+        preview: bodyText.replace(/\s+/g, ' ').trim().slice(0, 90),
+        updatedAt: now, blobPath,
+      };
+      const newNotes = state.index.notes.filter(x => x.id !== id);
+      newNotes.push(meta);
+      const newIndex = { v: 1, updatedAt: now, count: newNotes.length, notes: newNotes };
+      const idxEnv = await encryptObj(newIndex, state.pass);
+      await commitChanges(state.isNew ? 'vault: add note' : 'vault: update note', [
+        { path: blobPath, content: noteStr },
+        { path: 'vault/index.enc.json', content: JSON.stringify(idxEnv) },
+      ]);
+      state.index = newIndex;
+      state.currentMeta = meta;
+      state.currentNote = payload;
+      state.isNew = false;
+      renderCats();
+      renderList();
+      setEditMode(false);
+      $('detail-bar-title').textContent = '查看备忘录';
+      $('read-title').textContent = payload.title;
+      $('read-meta').innerHTML = `<span class="badge">${escapeHtml(payload.category)}</span> ${payload.hasImages ? '<span class="badge badge-img">含图片</span>' : ''} <span>${escapeHtml(fmtDate(now))}</span>`;
+      state.renderMode = payload.hasImages ? 'html' : 'text';
+      $('btn-toggle-render').classList.toggle('hidden', !(payload.format === 'html' || payload.hasImages));
+      renderNoteBody();
+      toast('已加密并提交到私有仓库');
+    } catch (e) {
+      $('ed-err').textContent = (e.status === 422 || e.status === 409)
+        ? '检测到远端冲突，请返回列表点「同步」后再保存。'
+        : ('保存失败：' + e.message);
+      $('ed-err').classList.remove('hidden');
+    } finally {
+      state.busy = false;
+      $('btn-save').disabled = false;
+      $('btn-save').textContent = '保存';
+    }
+  }
+
+  async function deleteCurrentNote() {
+    if (!state.currentMeta || state.busy) return;
+    if (!confirm(`确定删除「${state.currentMeta.title}」吗？此操作将提交到私有仓库（Git 历史仍可找回）。`)) return;
+    state.busy = true;
+    $('btn-delete').disabled = true;
+    try {
+      const target = state.currentMeta;
+      const now = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
+      const newNotes = state.index.notes.filter(x => x.id !== target.id);
+      const newIndex = { v: 1, updatedAt: now, count: newNotes.length, notes: newNotes };
+      const idxEnv = await encryptObj(newIndex, state.pass);
+      await commitChanges('vault: delete note', [
+        { path: target.blobPath, delete: true },
+        { path: 'vault/index.enc.json', content: JSON.stringify(idxEnv) },
+      ]);
+      state.index = newIndex;
+      renderCats();
+      renderList();
+      showView('list');
+      toast('已删除并提交');
+    } catch (e) {
+      toast('删除失败：' + e.message, 3500);
+    } finally {
+      state.busy = false;
+      $('btn-delete').disabled = false;
+    }
+  }
+
+  async function rekeyAll() {
+    const p1 = $('set-new-pass').value;
+    const p2 = $('set-new-pass2').value;
+    const msg = $('set-msg');
+    if (!p1 || p1.length < 8) { msg.textContent = '新主密码至少 8 位（建议 12 位以上）。'; return; }
+    if (p1 !== p2) { msg.textContent = '两次输入的新主密码不一致。'; return; }
+    if (!confirm(`将逐条下载解密全部 ${state.index.notes.length} 条笔记，并用新主密码重新加密为一次提交。确定继续？`)) return;
+    const btn = $('btn-rekey');
+    btn.disabled = true;
+    try {
+      const changes = [];
+      const list = state.index.notes;
+      for (let i = 0; i < list.length; i++) {
+        msg.textContent = `正在重加密 ${i + 1} / ${list.length}...`;
+        const env = await ghFetchRawJson(list[i].blobPath);
+        const note = await decryptObj(env, state.pass);
+        const newEnv = await encryptObj(note, p1);
+        changes.push({ path: list[i].blobPath, content: JSON.stringify(newEnv) });
+      }
+      const now = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
+      const newIndex = Object.assign({}, state.index, { updatedAt: now });
+      changes.push({ path: 'vault/index.enc.json', content: JSON.stringify(await encryptObj(newIndex, p1)) });
+      msg.textContent = '正在原子提交到 GitHub...';
+      await commitChanges('vault: rotate master passphrase', changes);
+      state.pass = p1;
+      state.index = newIndex;
+      if (sessionStorage.getItem(SESS_PASS_KEY)) sessionStorage.setItem(SESS_PASS_KEY, p1);
+      $('set-new-pass').value = '';
+      $('set-new-pass2').value = '';
+      msg.textContent = '主密码已更新并提交完成！';
+      toast('主密码更新完成');
+    } catch (e) {
+      msg.textContent = '重加密失败：' + e.message;
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  async function exportBackup() {
+    if (!confirm('将导出包含所有明文内容（含账号密码）的 JSON 备份到本机下载目录，请妥善保管！确定导出？')) return;
+    const msg = $('set-msg');
+    const btn = $('btn-export');
+    btn.disabled = true;
+    try {
+      const full = [];
+      const list = state.index.notes;
+      for (let i = 0; i < list.length; i++) {
+        msg.textContent = `正在解密导出 ${i + 1} / ${list.length}...`;
+        const env = await ghFetchRawJson(list[i].blobPath);
+        full.push(await decryptObj(env, state.pass));
+      }
+      const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), count: full.length, notes: full }, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `memo-vault-backup-${new Date().toISOString().slice(0,10)}.json`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+      msg.textContent = '备份已导出。';
+    } catch (e) {
+      msg.textContent = '导出失败：' + e.message;
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  function lockVault(clearToken = false) {
+    state.pass = '';
+    state.index = null;
+    state.currentNote = null;
+    state.currentMeta = null;
+    sessionStorage.removeItem(SESS_PASS_KEY);
+    if (clearToken) {
+      localStorage.removeItem(CFG_KEY);
+      state.cfg = null;
+      $('inp-pat').value = '';
+    }
+    $('inp-pass').value = '';
+    $('modal-settings').classList.add('hidden');
+    showView('auth');
+    toast(clearToken ? '已清除 Token 并锁定' : '已锁定');
+  }
+
+  // Events
+  $('btn-unlock').onclick = doUnlock;
+  $('inp-pass').addEventListener('keydown', e => { if (e.key === 'Enter') doUnlock(); });
+  $('inp-search').addEventListener('input', e => { state.search = e.target.value; renderList(); });
+  $('btn-sync').onclick = syncIndex;
+  $('btn-lock').onclick = () => lockVault(false);
+  $('btn-new').onclick = () => enterEdit(true);
+  $('btn-back').onclick = () => showView('list');
+  $('btn-edit').onclick = () => enterEdit(false);
+  $('btn-cancel-edit').onclick = () => { if (state.isNew) showView('list'); else setEditMode(false); };
+  $('btn-save').onclick = saveNote;
+  $('btn-delete').onclick = deleteCurrentNote;
+  $('btn-copy').onclick = async () => {
+    const t = state.currentNote ? (state.currentNote.bodyText || '') : '';
+    try { await navigator.clipboard.writeText(t); toast('已复制纯文本'); }
+    catch (_) { toast('复制失败，请长按文本复制'); }
+  };
+  $('btn-toggle-render').onclick = () => {
+    state.renderMode = state.renderMode === 'html' ? 'text' : 'html';
+    renderNoteBody();
+  };
+  $('tab-ed-text').onclick = () => switchEditTab('text');
+  $('tab-ed-html').onclick = () => switchEditTab('html');
+  $('btn-settings').onclick = () => {
+    $('set-repo-info').textContent = `当前仓库：${state.cfg.owner}/${state.cfg.repo} (${state.cfg.branch}) · ${state.index.notes.length} 条加密笔记`;
+    $('set-msg').textContent = '';
+    $('modal-settings').classList.remove('hidden');
+  };
+  $('btn-close-settings').onclick = () => $('modal-settings').classList.add('hidden');
+  $('btn-rekey').onclick = rekeyAll;
+  $('btn-export').onclick = exportBackup;
+  $('btn-forget').onclick = () => lockVault(true);
+
+  loadInitialConfig();
+})();
+</script>
+</body>
+</html>
